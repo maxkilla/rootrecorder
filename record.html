@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Record — RootRecorder</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Karla:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#EEF0EA;
+  --surface:#FFFFFF;
+  --surface-2:#E6E8DE;
+  --ink:#1C2620;
+  --ink-soft:#57635B;
+  --accent:#B5432B;
+  --accent-soft:#D9C9B8;
+  --line:#D3D3C4;
+  --rec:#C23B26;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#13181A; --surface:#1B2224; --surface-2:#212A2C; --ink:#EAEBE3;
+    --ink-soft:#9CA6A0; --accent:#E2764F; --accent-soft:#3A2E27; --line:#2B3335; --rec:#E8593C;
+  }
+}
+*{box-sizing:border-box;}
+html,body{margin:0;}
+body{
+  background:var(--bg); color:var(--ink); font-family:'Karla',-apple-system,sans-serif;
+  line-height:1.6; -webkit-font-smoothing:antialiased; min-height:100vh;
+}
+.wrap{ max-width:620px; margin:0 auto; padding-inline:24px; }
+a{ color:var(--accent); }
+header.top{ background:var(--bg); border-bottom:1px solid var(--line); }
+.top-inner{
+  max-width:720px; margin:0 auto; padding:16px 24px;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
+.wordmark{
+  font-family:'Big Shoulders',sans-serif; font-weight:800; font-size:1.3rem;
+  letter-spacing:.04em; text-transform:uppercase; text-decoration:none; color:var(--ink);
+  display:flex; align-items:baseline; gap:6px;
+}
+.wordmark .dot{ color:var(--rec); }
+.display{ font-family:'Big Shoulders',sans-serif; font-weight:700; text-transform:uppercase; letter-spacing:.01em; }
+.mono{ font-family:'IBM Plex Mono',ui-monospace,monospace; }
+main{ padding:56px 0; }
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:36px;
+}
+.card.center{ text-align:center; }
+.card h1{ font-size:1.6rem; margin:0 0 12px; }
+.card p{ color:var(--ink-soft); margin:0 0 24px; }
+.btn{
+  display:inline-flex; align-items:center; gap:8px; padding:13px 24px;
+  font-family:'IBM Plex Mono',monospace; font-size:.82rem; text-transform:uppercase;
+  letter-spacing:.05em; text-decoration:none; border-radius:2px; border:1px solid transparent;
+  cursor:pointer; background:none;
+}
+.btn-primary{ background:var(--ink); color:var(--bg); }
+.btn-primary:hover{ background:var(--accent); }
+.btn-primary:disabled{ opacity:.5; cursor:not-allowed; }
+.btn-rec{ background:var(--rec); color:#fff; }
+.btn-rec:hover{ background:var(--accent); }
+.btn-ghost{ border-color:var(--line); color:var(--ink); }
+.btn-ghost:hover{ border-color:var(--ink); }
+.status-line{
+  display:inline-flex; align-items:center; gap:8px; margin-bottom:22px;
+  font-family:'IBM Plex Mono',monospace; font-size:.78rem; letter-spacing:.05em;
+  color:var(--ink-soft); text-transform:uppercase;
+}
+.status-dot{ width:8px; height:8px; border-radius:50%; background:var(--rec); flex:none; }
+.status-dot.on{ background:#4a8a5c; }
+label{ display:block; font-size:.85rem; color:var(--ink-soft); margin-bottom:6px; }
+input[type="text"]{
+  width:100%; padding:11px 12px; font-family:'Karla',sans-serif; font-size:1rem;
+  border:1px solid var(--line); border-radius:3px; background:var(--surface-2); color:var(--ink);
+  margin-bottom:18px;
+}
+.field{ text-align:left; }
+.consent{
+  display:flex; align-items:flex-start; gap:10px; text-align:left; margin-bottom:24px;
+  font-size:.9rem; color:var(--ink-soft);
+}
+.consent input{ margin-top:4px; }
+.prompts{ text-align:left; background:var(--surface-2); border-radius:3px; padding:18px 20px; margin-bottom:24px; }
+.prompts h2{ font-size:.85rem; text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; color:var(--ink-soft); }
+.prompts p{ margin:0; color:var(--ink); font-size:1.05rem; }
+.timer{ font-family:'IBM Plex Mono',monospace; font-size:2.4rem; margin:12px 0 24px; }
+.rec-indicator{ display:inline-flex; align-items:center; gap:8px; margin-bottom:6px; }
+.rec-dot{ width:10px; height:10px; border-radius:50%; background:var(--rec); }
+.rec-dot.pulsing{ animation:pulse 1.2s infinite; }
+@keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.3;} }
+.actions{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.error{ color:var(--rec); font-size:.88rem; margin-top:12px; }
+[hidden]{ display:none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="wordmark" href="/">ROOT<span class="dot">·</span>RECORDER</a>
+    <div></div>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+
+    <div id="loadingState" class="card center">
+      <p class="mono" style="margin:0;">Checking your connection&hellip;</p>
+    </div>
+
+    <div id="signedOutState" class="card center" hidden>
+      <span class="status-line"><span class="status-dot"></span> NOT CONNECTED</span>
+      <h1 class="display">Connect FamilySearch</h1>
+      <p>Sign in with your FamilySearch account before starting a recording.</p>
+      <a class="btn btn-primary" href="/api/auth/familysearch/login">Connect FamilySearch account</a>
+    </div>
+
+    <div id="setupState" class="card" hidden>
+      <h1 class="display">Before we begin</h1>
+      <p>Tell us who you're interviewing, and confirm they're okay being recorded.</p>
+
+      <div class="field">
+        <label for="subjectName">Who are you interviewing? *</label>
+        <input type="text" id="subjectName" placeholder="e.g. Grandma Ruth">
+      </div>
+      <div class="field">
+        <label for="interviewerName">Your name (optional)</label>
+        <input type="text" id="interviewerName" placeholder="e.g. Matt">
+      </div>
+
+      <label class="consent">
+        <input type="checkbox" id="consentCheck">
+        <span>The person I'm recording understands this conversation will be recorded, transcribed, and used to add facts and stories to a FamilySearch Family Tree. They've agreed to take part.</span>
+      </label>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="beginBtn">Begin recording</button>
+      </div>
+      <div class="error" id="setupError" hidden></div>
+    </div>
+
+    <div id="recordingState" class="card center" hidden>
+      <div class="prompts">
+        <h2>Try asking</h2>
+        <p id="promptText">What's the earliest memory you have?</p>
+      </div>
+
+      <div class="rec-indicator" id="recIndicator" hidden>
+        <span class="rec-dot pulsing"></span>
+        <span class="mono" style="font-size:.8rem; text-transform:uppercase; letter-spacing:.05em;">Recording</span>
+      </div>
+      <div class="timer mono" id="timer">00:00</div>
+
+      <div class="actions">
+        <button class="btn btn-rec" id="startBtn">Start recording</button>
+        <button class="btn btn-primary" id="stopBtn" hidden>Stop &amp; save</button>
+        <button class="btn btn-ghost" id="nextPromptBtn">Next prompt</button>
+      </div>
+      <div class="error" id="recordError" hidden></div>
+    </div>
+
+    <div id="uploadingState" class="card center" hidden>
+      <p class="mono" style="margin:0;">Saving your recording&hellip;</p>
+    </div>
+
+    <div id="doneState" class="card center" hidden>
+      <span class="status-line"><span class="status-dot on"></span> SAVED</span>
+      <h1 class="display">Recording saved</h1>
+      <p>Transcription and review aren't built yet, but your audio is safely stored.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/dashboard">Back to dashboard</a>
+        <a class="btn btn-ghost" href="/record">Record another</a>
+      </div>
+    </div>
+
+  </div>
+</main>
+<script>
+(function(){
+  var PROMPTS = [
+    "What's the earliest memory you have?",
+    'Who were the most important people in your childhood?',
+    'Tell me about the house or town where you grew up.',
+    'What was your family like when you were young?',
+    'Is there a story about our family you want to make sure isn\'t forgotten?',
+    'What did your parents or grandparents do for work?',
+    "What's a tradition your family kept that others might not know about?",
+    "Tell me about someone in our family I never got to meet.",
+    'What was the happiest day of your life?',
+    'What do you hope future generations remember about you?'
+  ];
+  var promptIndex = 0;
+
+  var sessionId = null;
+  var mediaRecorder = null;
+  var chunks = [];
+  var timerInterval = null;
+  var startTime = null;
+
+  function show(id){
+    ['loadingState','signedOutState','setupState','recordingState','uploadingState','doneState'].forEach(function(s){
+      document.getElementById(s).hidden = (s !== id);
+    });
+  }
+
+  function setPrompt(){
+    document.getElementById('promptText').textContent = PROMPTS[promptIndex % PROMPTS.length];
+    promptIndex++;
+  }
+
+  function formatTimer(ms){
+    var totalSec = Math.floor(ms / 1000);
+    var m = Math.floor(totalSec / 60);
+    var s = totalSec % 60;
+    return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+  }
+
+  document.getElementById('beginBtn').addEventListener('click', function(){
+    var errEl = document.getElementById('setupError');
+    errEl.hidden = true;
+    var subjectName = document.getElementById('subjectName').value.trim();
+    var interviewerName = document.getElementById('interviewerName').value.trim();
+    var consent = document.getElementById('consentCheck').checked;
+
+    if (!subjectName) {
+      errEl.textContent = 'Please tell us who you\'re interviewing.';
+      errEl.hidden = false;
+      return;
+    }
+    if (!consent) {
+      errEl.textContent = 'Please confirm consent before recording.';
+      errEl.hidden = false;
+      return;
+    }
+
+    fetch('/api/sessions/create', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject_name: subjectName, interviewer_name: interviewerName || null, consent_given: true })
+    })
+      .then(function(r){ return r.json().then(function(data){ return { ok: r.ok, data: data }; }); })
+      .then(function(res){
+        if (!res.ok || !res.data || !res.data.id) {
+          throw new Error((res.data && res.data.error) || 'Could not start session');
+        }
+        sessionId = res.data.id;
+        setPrompt();
+        show('recordingState');
+      })
+      .catch(function(err){
+        errEl.textContent = err.message || 'Something went wrong.';
+        errEl.hidden = false;
+      });
+  });
+
+  document.getElementById('nextPromptBtn').addEventListener('click', setPrompt);
+
+  document.getElementById('startBtn').addEventListener('click', function(){
+    var errEl = document.getElementById('recordError');
+    errEl.hidden = true;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      errEl.textContent = 'This browser doesn\'t support audio recording.';
+      errEl.hidden = false;
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(function(stream){
+        chunks = [];
+        var mimeType = '';
+        var candidates = ['audio/webm', 'audio/mp4', 'audio/ogg'];
+        for (var i = 0; i < candidates.length; i++) {
+          if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(candidates[i])) {
+            mimeType = candidates[i];
+            break;
+          }
+        }
+        try {
+          mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType: mimeType }) : new MediaRecorder(stream);
+        } catch (e) {
+          mediaRecorder = new MediaRecorder(stream);
+        }
+
+        mediaRecorder.addEventListener('dataavailable', function(e){
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        });
+
+        mediaRecorder.addEventListener('stop', function(){
+          stream.getTracks().forEach(function(t){ t.stop(); });
+          clearInterval(timerInterval);
+          uploadRecording();
+        });
+
+        mediaRecorder.start();
+        startTime = Date.now();
+        timerInterval = setInterval(function(){
+          document.getElementById('timer').textContent = formatTimer(Date.now() - startTime);
+        }, 250);
+
+        document.getElementById('startBtn').hidden = true;
+        document.getElementById('stopBtn').hidden = false;
+        document.getElementById('recIndicator').hidden = false;
+      })
+      .catch(function(){
+        errEl.textContent = 'Microphone access was blocked or unavailable.';
+        errEl.hidden = false;
+      });
+  });
+
+  document.getElementById('stopBtn').addEventListener('click', function(){
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+  });
+
+  function uploadRecording(){
+    show('uploadingState');
+    var blob = new Blob(chunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
+    fetch('/api/sessions/upload?session_id=' + encodeURIComponent(sessionId), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': blob.type || 'audio/webm' },
+      body: blob
+    })
+      .then(function(r){ return r.json().then(function(data){ return { ok: r.ok, data: data }; }); })
+      .then(function(res){
+        if (!res.ok) throw new Error((res.data && res.data.message) || 'Upload failed');
+        show('doneState');
+      })
+      .catch(function(){
+        show('recordingState');
+        document.getElementById('startBtn').hidden = false;
+        document.getElementById('stopBtn').hidden = true;
+        document.getElementById('recIndicator').hidden = true;
+        document.getElementById('timer').textContent = '00:00';
+        var errEl = document.getElementById('recordError');
+        errEl.textContent = 'Could not save your recording. Please try again.';
+        errEl.hidden = false;
+      });
+  }
+
+  fetch('/api/session', { credentials: 'same-origin' })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      if (data && data.authenticated) {
+        show('setupState');
+      } else {
+        show('signedOutState');
+      }
+    })
+    .catch(function(){
+      show('signedOutState');
+    });
+})();
+</script>
+</body>
+</html>
