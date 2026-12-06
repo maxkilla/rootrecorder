@@ -58,23 +58,40 @@ main{ padding:64px 0; }
   display:inline-flex; align-items:center; gap:8px; padding:13px 24px;
   font-family:'IBM Plex Mono',monospace; font-size:.82rem; text-transform:uppercase;
   letter-spacing:.05em; text-decoration:none; border-radius:2px; border:1px solid transparent;
+  cursor:pointer; background:none;
 }
 .btn-primary{ background:var(--ink); color:var(--bg); }
 .btn-primary:hover{ background:var(--accent); }
 .btn-ghost{ border-color:var(--line); color:var(--ink); }
 .btn-ghost:hover{ border-color:var(--ink); }
-.status-line{
-  display:inline-flex; align-items:center; gap:8px; margin-bottom:22px;
+status-line{ display:inline-flex; align-items:center; gap:8px; margin-bottom:22px;
   font-family:'IBM Plex Mono',monospace; font-size:.78rem; letter-spacing:.05em;
   color:var(--ink-soft); text-transform:uppercase;
 }
 .status-dot{ width:8px; height:8px; border-radius:50%; background:var(--rec); flex:none; }
 .status-dot.on{ background:#4a8a5c; }
 .sessions{ margin-top:40px; text-align:left; }
-.sessions h2{ font-size:1.05rem; margin:0 0 12px; font-family:'Karla',sans-serif; }
+.sessions-head{ display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
+.sessions h2{ font-size:1.05rem; margin:0; font-family:'Karla',sans-serif; }
+.sessions-head a{
+  font-family:'IBM Plex Mono',monospace; font-size:.78rem; text-transform:uppercase;
+  letter-spacing:.05em; text-decoration:none;
+}
 .empty{
   border:1px dashed var(--line); border-radius:3px; padding:28px; text-align:center;
   color:var(--ink-soft); font-size:.95rem;
+}
+.session-row{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  border:1px solid var(--line); border-radius:3px; padding:14px 16px; margin-bottom:8px;
+  background:var(--surface);
+}
+.session-row .who{ font-weight:600; }
+.session-row .meta{ color:var(--ink-soft); font-size:.82rem; margin-top:2px; }
+.session-row .badge{
+  font-family:'IBM Plex Mono',monospace; font-size:.7rem; text-transform:uppercase;
+  letter-spacing:.05em; color:var(--ink-soft); border:1px solid var(--line); border-radius:2px;
+  padding:3px 8px; white-space:nowrap;
 }
 .top-actions a{
   font-family:'IBM Plex Mono',monospace; font-size:.78rem; text-transform:uppercase;
@@ -109,12 +126,18 @@ main{ padding:64px 0; }
     <div id="signedInState" class="card" hidden>
       <span class="status-line"><span class="status-dot on"></span> CONNECTED</span>
       <h1 class="display">Your dashboard</h1>
-      <p>Your FamilySearch account is connected. Recording, transcription, and review aren't built yet &mdash; this is the shell they'll land in.</p>
+      <p>Your FamilySearch account is connected. Record an interview below — transcription and review are coming in the next phases.</p>
+      <a class="btn btn-primary" href="/record">Start a new recording</a>
       <a class="btn btn-ghost" href="/">Back to RootRecorder</a>
 
       <div class="sessions">
-        <h2>Sessions</h2>
-        <div class="empty mono">No sessions yet. Recording isn't live here yet.</div>
+        <div class="sessions-head">
+          <h2>Sessions</h2>
+          <a href="#" id="refreshLink">Refresh</a>
+        </div>
+        <div id="sessionsList">
+          <div class="empty mono">Loading sessions&hellip;</div>
+        </div>
       </div>
     </div>
 
@@ -122,6 +145,59 @@ main{ padding:64px 0; }
 </main>
 <script>
 (function(){
+  function escapeHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+
+  function formatDate(iso){
+    if (!iso) return '';
+    var d = new Date(iso.indexOf('Z') === -1 && iso.indexOf('+') === -1 ? iso + 'Z' : iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) +
+      ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function renderSessions(sessions){
+    var list = document.getElementById('sessionsList');
+    if (!sessions || sessions.length === 0) {
+      list.innerHTML = '<div class="empty mono">No sessions yet. Start your first recording above.</div>';
+      return;
+    }
+    list.innerHTML = sessions.map(function(s){
+      var who = escapeHtml(s.subject_name || 'Untitled session');
+      var status = escapeHtml(s.status || 'unknown');
+      var when = escapeHtml(formatDate(s.created_at));
+      return '<div class="session-row">' +
+        '<div><div class="who">' + who + '</div><div class="meta mono">' + when + '</div></div>' +
+        '<span class="badge">' + status + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  function loadSessions(){
+    var list = document.getElementById('sessionsList');
+    list.innerHTML = '<div class="empty mono">Loading sessions&hellip;</div>';
+    fetch('/api/sessions/list', { credentials: 'same-origin' })
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        if (data && data.sessions) {
+          renderSessions(data.sessions);
+        } else {
+          list.innerHTML = '<div class="empty mono">Couldn\'t load sessions.</div>';
+        }
+      })
+      .catch(function(){
+        list.innerHTML = '<div class="empty mono">Couldn\'t load sessions.</div>';
+      });
+  }
+
+  document.getElementById('refreshLink').addEventListener('click', function(e){
+    e.preventDefault();
+    loadSessions();
+  });
+
   fetch('/api/session', { credentials: 'same-origin' })
     .then(function(r){ return r.json(); })
     .then(function(data){
@@ -129,6 +205,7 @@ main{ padding:64px 0; }
       if (data && data.authenticated) {
         document.getElementById('signedInState').hidden = false;
         document.getElementById('logoutLink').hidden = false;
+        loadSessions();
       } else {
         document.getElementById('signedOutState').hidden = false;
       }
